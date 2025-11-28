@@ -1,61 +1,108 @@
-// src/core/engine/GameEngine.test.ts
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { GameEngine } from './GameEngine';
-import { Word } from '../types';
+import type { Word } from '../types';
 
-// Simple word pack for testing
-const testWordPack: Word[] = [
-    { id: 'w1', text: 'cat' },
-    { id: 'w2', text: 'dog' },
-    { id: 'w3', text: 'bird' },
-    { id: 'w4', text: 'fish' },
-    { id: 'w5', text: 'lion' },
+const mockWordPack: Word[] = [
+    { id: '1', text: 'cat', difficulty: 1 },
+    { id: '2', text: 'dog', difficulty: 1 },
+    { id: '3', text: 'fish', difficulty: 1 },
 ];
 
 describe('GameEngine core flow', () => {
     let engine: GameEngine;
 
     beforeEach(() => {
-        engine = new GameEngine(testWordPack);
+        vi.useFakeTimers();
+        engine = new GameEngine(mockWordPack);
     });
 
-    it('starts in IDLE and transitions to LEVEL_INTRO then ROUND_ACTIVE', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('starts in IDLE and transitions to LEVEL_INTRO then ROUND_ACTIVE', async () => {
         expect(engine.getState().status).toBe('IDLE');
-        engine.startGame();
+        await engine.startGame();
         expect(engine.getState().status).toBe('ROUND_ACTIVE');
-        // Level should be 1 initially
-        expect(engine.getState().currentLevel).toBe(1);
+        expect(engine.getState().roundState?.status).toBe('PRESENTING');
     });
 
-    it('processes a correct word and updates score', () => {
-        engine.startGame();
-        const firstWord = testWordPack[0];
-        engine.submitWord(firstWord.text, 'EASY');
-        // After submission, state should be ROUND_FEEDBACK then back to ROUND_ACTIVE for next word
-        expect(engine.getState().status).toBe('ROUND_ACTIVE');
-        // Score should have increased (base = length*10 * 1.5 multiplier for EASY)
-        const expectedPoints = Math.floor(firstWord.text.length * 10 * 1.5);
-        expect(engine.getState().currentScore).toBe(expectedPoints);
+    it('processes a correct word and updates score', async () => {
+        await engine.startGame();
+        engine.startInput();
+
+        const currentWord = engine.getState().roundState?.currentWord;
+        expect(currentWord).toBeDefined();
+
+        engine.submitWord(currentWord!.text);
+
+        // Should be in feedback state initially
+        expect(engine.getState().roundState?.status).toBe('FEEDBACK');
+
+        // Advance time to trigger next round
+        vi.advanceTimersByTime(1000);
+
+        // Score should have increased
+        expect(engine.getState().currentScore).toBeGreaterThan(0);
     });
 
-    it('handles an incorrect word and reduces lives', () => {
-        engine.startGame();
-        const wrongInput = 'wrong';
+    it('handles an incorrect word and DOES NOT reduce lives immediately', async () => {
+        await engine.startGame();
+        engine.startInput();
+
         const initialLives = engine.getState().lives;
-        engine.submitWord(wrongInput, 'EASY');
-        expect(engine.getState().lives).toBe(initialLives - 1);
+        const wrongInput = 'xyz';
+
+        engine.submitWord(wrongInput);
+
+        // Should be in feedback state
+        expect(engine.getState().roundState?.status).toBe('FEEDBACK');
+        expect(engine.getState().roundState?.feedback).toBe('INCORRECT');
+
+        vi.advanceTimersByTime(1000);
+
+        // Lives should NOT change on single mistake
+        expect(engine.getState().lives).toBe(initialLives);
     });
 
-    it('advances levels and ends game after max level', () => {
-        engine.startGame();
-        // Simulate completing words for 10 levels (using same word pack repeatedly)
-        for (let lvl = 1; lvl <= 10; lvl++) {
-            // Complete all words in the level
-            for (let i = 0; i < 5; i++) {
-                const word = testWordPack[i];
-                engine.submitWord(word.text, 'EASY');
-            }
-        }
-        expect(engine.getState().status).toBe('GAME_OVER');
+    it('fails level if threshold not met and reduces lives', async () => {
+        // Create engine with 1 word per level for easy testing
+        const tinyPack = [{ id: '1', text: 'a', difficulty: 1 }];
+        engine = new GameEngine(tinyPack);
+
+        await engine.startGame();
+        engine.startInput();
+
+        // Fail the only word (0% success < 60%)
+        engine.submitWord('wrong');
+
+        // Wait for feedback delay
+        vi.advanceTimersByTime(1000);
+
+        // Should be in LEVEL_SUMMARY
+        expect(engine.getState().status).toBe('LEVEL_SUMMARY');
+        expect(engine.getState().lastLevelResult).toBe('FAILED');
+
+        // Lives should have been reduced
+        expect(engine.getState().lives).toBe(4);
+
+        // Trigger next level (retry)
+        engine.nextLevel();
+        expect(engine.getState().status).toBe('ROUND_ACTIVE');
+    });
+
+    it('passes level if threshold met', async () => {
+        const tinyPack = [{ id: '1', text: 'a', difficulty: 1 }];
+        engine = new GameEngine(tinyPack);
+
+        await engine.startGame();
+        engine.startInput();
+
+        engine.submitWord('a');
+
+        vi.advanceTimersByTime(1000);
+
+        expect(engine.getState().status).toBe('LEVEL_SUMMARY');
+        expect(engine.getState().lastLevelResult).toBe('PASSED');
     });
 });

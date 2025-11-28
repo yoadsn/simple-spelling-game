@@ -1,23 +1,32 @@
 // src/core/level/LevelDirector.ts
 
+import { WORDS_PER_LEVEL } from "../engine/gameConfig";
 import type { Word, LevelState } from "../types";
+
+type LevelGeneratorParams = { levelIndex: number; wordPack: Word[] };
 
 /**
  * Simple level director – generates a LevelState based on level index.
  * In a real app this would consider user history, difficulty scaling, etc.
  */
-export function generateLevel(params: { levelIndex: number; wordPack: Word[] }): LevelState {
-    const { levelIndex, wordPack } = params;
-    // For demo purposes, select a slice of words proportional to level index.
-    const wordsPerLevel = 5;
-    const start = (levelIndex - 1) * wordsPerLevel;
-    const targetWords = wordPack.slice(start, start + wordsPerLevel);
-    const pointsPool = targetWords.reduce((sum, w) => sum + w.text.length * 10, 0); // base pool
-    const timeLimitSeconds = levelIndex > 5 ? 30 : undefined; // harder levels get a time limit
+export function generateLevel({ levelIndex, wordPack }: LevelGeneratorParams): LevelState {
+    // Simple filter: words with difficulty <= current level
+    // In a real game, this would be smarter (spaced repetition, etc.)
+    const targetWords = wordPack.filter(w => (w.difficulty || 1) === levelIndex);
+    const wordsPerLevel = WORDS_PER_LEVEL;
+    // Choose random words from the filtered list
+    const wordsToUse = targetWords.sort(() => 0.5 - Math.random()).slice(0, wordsPerLevel);
+
+    // Fallback if no words found
+    if (wordsToUse.length === 0) {
+        console.warn(`No words found for level ${levelIndex}`);
+    }
+
     return {
-        targetWords,
+        targetWords: wordsToUse,
         currentWordIndex: 0,
-        pointsPool,
-        timeLimitSeconds,
+        pointsPool: 10000, // Default pool size
+        timeLimitSeconds: 30, // Default time limit
+        roundHistory: [],
     };
 }

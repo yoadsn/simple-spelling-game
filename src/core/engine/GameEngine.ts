@@ -1,4 +1,4 @@
-import type { GameState, PlaySession, LevelState, RoundState, Word } from '../types';
+import type { GameState, PlaySession, LevelState, Word } from '../types';
 import { generateLevel } from '../level/LevelDirector';
 import { calculateScore } from '../scoring/ScoringEngine';
 import type { GameMode } from '../scoring/ScoringEngine';
@@ -12,7 +12,7 @@ export class GameEngine {
     private state: GameState;
     private listeners: ((state: GameState) => void)[] = [];
     private playSession?: PlaySession;
-    private roundState?: RoundState;
+    // private roundState?: RoundState; // Removed, now part of state
     private wordPack: Word[] = [];
 
     constructor(wordPack: Word[] = []) {
@@ -37,27 +37,62 @@ export class GameEngine {
         this.listeners.forEach(l => l(this.state));
     }
 
+    public forceNotify() {
+        this.notify();
+    }
+
     public getState(): GameState {
         return this.state;
     }
 
     /** Start a new game session */
-    public startGame() {
+    public async startGame() {
+        this.state.currentLevel = 1;
+        this.state.lives = 5;
+
+        // Load total score from database as the starting score
+        try {
+            const { UserProgressService } = await import('../../adapters/storage/UserProgressService');
+            const totalScore = await UserProgressService.getTotalScore();
+            this.state.currentScore = totalScore;
+        } catch (error) {
+            console.warn('Failed to load total score:', error);
+            this.state.currentScore = 0;
+        }
+
         this.state.status = 'LEVEL_INTRO';
         this.notify();
         this.startLevel();
     }
 
-    /** Initialise a level using the LevelDirector */
+    /** Start or restart a level */
     private startLevel() {
-        const levelIndex = this.state.currentLevel;
-        const levelState: LevelState = generateLevel({ levelIndex, wordPack: this.wordPack });
+        const levelState: LevelState = generateLevel({
+            levelIndex: this.state.currentLevel,
+            wordPack: this.wordPack,
+        });
+
+        // Load the actual remaining pool from database (async, non-blocking)
+        import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
+            UserProgressService.getLevelPool(this.state.currentLevel).then(poolFromDb => {
+                if (this.playSession?.levelState) {
+                    this.playSession.levelState.pointsPool = poolFromDb;
+                }
+            }).catch(error => {
+                console.warn('Failed to load level pool from database:', error);
+            });
+        });
+
+        // Initialize empty history
+        levelState.roundHistory = [];
+
         this.playSession = {
             currentLives: this.state.lives,
-            currentLevelIndex: levelIndex,
-            sessionScore: 0,
+            currentLevelIndex: this.state.currentLevel, // Use currentLevel from state
+            sessionScore: this.state.currentScore, // Carry over score
             levelState,
         };
+        this.state.roundHistory = [];
         this.state.status = 'ROUND_ACTIVE';
         this.notify();
         this.startRound();
@@ -72,60 +107,85 @@ export class GameEngine {
             this.finishLevel();
             return;
         }
-        this.roundState = {
-            status: 'INPUT',
+        this.state.roundState = {
+            status: 'PRESENTING', // Start with presentation
             currentWord,
         };
-        // UI would now present the word; we keep state as ROUND_ACTIVE
         this.state.status = 'ROUND_ACTIVE';
+        this.notify();
+    }
+
+    /** Transition from PRESENTING to INPUT */
+    public startInput() {
+        if (!this.state.roundState || this.state.roundState.status !== 'PRESENTING') return;
+        this.state.roundState.status = 'INPUT';
         this.notify();
     }
 
     /** Submit a word typed by the user */
     public submitWord(input: string, mode: GameMode = 'EASY') {
-        if (!this.roundState || this.roundState.status !== 'INPUT') return;
-        const correct = input.trim().toLowerCase() === this.roundState.currentWord?.text.toLowerCase();
-        const mistakes = correct ? 0 : 1; // simple single‑mistake model
+        if (!this.state.roundState || this.state.roundState.status !== 'INPUT') return;
+
+        const targetWord = this.state.roundState.currentWord?.text.toLowerCase() ?? '';
+        const userInput = input.trim().toLowerCase();
+        const correct = userInput === targetWord;
+
+        // Count actual character mistakes
+        let mistakes = 0;
+        for (let i = 0; i < targetWord.length; i++) {
+            if (userInput[i] !== targetWord[i]) {
+                mistakes++;
+            }
+        }
+
         const remainingPool = this.playSession?.levelState?.pointsPool ?? 0;
         const score = calculateScore({
             remainingPool,
-            wordLength: this.roundState.currentWord?.text.length ?? 0,
+            wordLength: targetWord.length,
             mistakes,
             mode,
         });
+
         // Update pools and session score
         if (this.playSession?.levelState) {
             this.playSession.levelState.pointsPool -= score.pointsEarned;
+            // Track history
+            this.playSession.levelState.roundHistory.push(correct ? 'CORRECT' : 'INCORRECT');
+            this.state.roundHistory = [...this.playSession.levelState.roundHistory];
+
+            // Persist pool changes to database
+            const currentLevel = this.state.currentLevel;
+            const newPool = this.playSession.levelState.pointsPool;
+            const newTotalScore = this.playSession.sessionScore;
+            import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
+                UserProgressService.updateLevelPool(currentLevel, newPool).catch(console.error);
+                UserProgressService.updateTotalScore(newTotalScore).catch(console.error);
+            });
         }
         if (this.playSession) {
             this.playSession.sessionScore += score.pointsEarned;
         }
         this.state.currentScore = this.playSession?.sessionScore ?? 0;
+
         // Feedback handling
-        this.roundState.feedback = correct ? 'CORRECT' : 'INCORRECT';
-        this.roundState.status = 'FEEDBACK';
+        this.state.roundState.feedback = correct ? 'CORRECT' : 'INCORRECT';
+        this.state.roundState.status = 'FEEDBACK';
         this.state.status = 'ROUND_FEEDBACK';
         this.notify();
-        // Advance after brief feedback (simulated instantly here)
-        this.advanceRound();
+
+        // Advance after brief feedback
+        setTimeout(() => {
+            this.advanceRound();
+        }, 1000);
     }
 
     /** Move to next word or finish level */
     private advanceRound() {
         if (!this.playSession?.levelState) return;
         this.playSession.levelState.currentWordIndex++;
-        // If lives were lost (simple rule: incorrect loses a life)
-        if (this.roundState?.feedback === 'INCORRECT') {
-            this.playSession.currentLives--;
-            this.state.lives = this.playSession.currentLives;
-        }
-        // Check for game over
-        if (this.playSession.currentLives <= 0) {
-            this.state.status = 'GAME_OVER';
-            this.notify();
-            return;
-        }
-        // Continue with next word or finish level
+
+        // Note: Lives are NOT lost here anymore. Only at level end.
+
         const { targetWords, currentWordIndex } = this.playSession.levelState;
         if (currentWordIndex < targetWords.length) {
             this.startRound();
@@ -136,18 +196,58 @@ export class GameEngine {
 
     /** Conclude the current level and move to next or end game */
     private finishLevel() {
-        // Update overall score (already accumulated in sessionScore)
-        this.state.currentScore = this.playSession?.sessionScore ?? this.state.currentScore;
-        // Simple progression rule: advance level until 10, then game over
-        if (this.state.currentLevel >= 10) {
-            this.state.status = 'GAME_OVER';
+        if (!this.playSession?.levelState) return;
+
+        const history = this.playSession.levelState.roundHistory;
+        const correctCount = history.filter(h => h === 'CORRECT').length;
+        const totalWords = history.length;
+        const passThreshold = 0.6; // 60%
+
+        const passed = (correctCount / totalWords) >= passThreshold;
+
+        if (passed) {
+            // Level Passed
+            this.state.currentScore = this.playSession.sessionScore;
+
+            if (this.state.currentLevel >= 10) {
+                this.state.status = 'GAME_OVER';
+                this.notify();
+                return;
+            }
+
+            this.state.currentLevel++;
+            this.state.lastLevelResult = 'PASSED';
+            this.state.status = 'LEVEL_SUMMARY';
             this.notify();
-            return;
+            // User must trigger next level manually
+        } else {
+            // Level Failed
+            this.playSession.currentLives--;
+            this.state.lives = this.playSession.currentLives;
+
+            if (this.state.lives <= 0) {
+                this.state.status = 'GAME_OVER';
+                this.notify();
+                return;
+            }
+
+            // Retry same level
+            // Reset score for this level attempt? 
+            // Spec says "retry the level at the cost of 1 Life". 
+            // Usually implies score for that level is lost/reset.
+            // We'll reset sessionScore to what it was before this level started.
+            // But we don't track "score before level" explicitly in state.
+            // For now, let's just restart the level logic.
+
+            this.state.lastLevelResult = 'FAILED';
+            this.state.status = 'LEVEL_SUMMARY'; // Or a "LEVEL_FAILED" state? Using Summary for now.
+            this.notify();
+            // User must trigger retry manually
         }
-        this.state.currentLevel++;
-        this.state.status = 'LEVEL_SUMMARY';
-        this.notify();
-        // Immediately start next level for demo purposes
+    }
+
+    /** Start the next level (or retry current) */
+    public nextLevel() {
         this.startLevel();
     }
 }

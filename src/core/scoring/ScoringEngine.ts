@@ -36,6 +36,16 @@ export function calculateScore(params: {
     mode: GameMode;
 }): ScoreResult {
     const { remainingPool, wordLength, mistakes, mode } = params;
+
+    // If all letters are wrong, give 0 points
+    if (mistakes >= wordLength) {
+        return {
+            pointsEarned: 0,
+            multiplier: 0,
+            reason: 'All wrong',
+        };
+    }
+
     const base = wordLength * 10;
     const baseMultiplier = mode === 'EASY' ? 1.5 : 1.0;
     const penalty = mistakes * 0.2; // each mistake reduces effectiveness by 20%

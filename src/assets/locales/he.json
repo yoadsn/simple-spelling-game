@@ -1,0 +1,29 @@
+{
+    "translation": {
+        "welcome": "ברוכים הבאים למשחק האיות",
+        "startGame": "התחל משחק",
+        "settings": "הגדרות",
+        "lives": "חיים",
+        "score": "ניקוד",
+        "level": "שלב",
+        "round": "סיבוב",
+        "ready": "מוכן",
+        "next": "הבא",
+        "gameOver": "המשחק נגמר",
+        "finalScore": "ניקוד סופי",
+        "retry": "נסה שוב",
+        "mainMenu": "תפריט ראשי",
+        "correct": "נכון!",
+        "incorrect": "לא נכון",
+        "language": "שפה",
+        "levelComplete": "השלב הושלם!",
+        "levelFailed": "השלב נכשל",
+        "typeWord": "הקלד את המילה...",
+        "levelSuccessMessage": "כל הכבוד! עובר לשלב הבא.",
+        "levelFailureMessage": "צריך לנסות שוב את השלב הזה.",
+        "savedProgress": "נמצא התקדמות שמורה!",
+        "continue": "המשך",
+        "newGame": "משחק חדש",
+        "totalScore": "ניקוד כולל"
+    }
+}

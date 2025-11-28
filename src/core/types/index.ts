@@ -25,8 +25,11 @@ export type GameStatus = 'IDLE' | 'LEVEL_INTRO' | 'ROUND_ACTIVE' | 'ROUND_FEEDBA
 export interface GameState {
     status: GameStatus;
     currentLevel: number;
-    currentScore: number;
+    currentScore: number; // Total cumulative score (never resets, persists across all plays)
     lives: number;
+    roundState?: RoundState;
+    roundHistory?: ('CORRECT' | 'INCORRECT')[];
+    lastLevelResult?: 'PASSED' | 'FAILED';
 }
 
 // New domain types for game logic
@@ -48,6 +51,7 @@ export interface LevelState {
     currentWordIndex: number;
     pointsPool: number;
     timeLimitSeconds?: number;
+    roundHistory: ('CORRECT' | 'INCORRECT')[];
 }
 
 export interface RoundState {
