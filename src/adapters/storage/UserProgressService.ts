@@ -1,7 +1,7 @@
 import { db, type UserProgress } from './db';
+import { LEVEL_TOTAL_POINTS } from '../../core/engine/gameConfig';
 
 const DEFAULT_USER_ID = 'default';
-const INITIAL_POOL_PER_LEVEL = 10000;
 
 export class UserProgressService {
     /**
@@ -29,7 +29,7 @@ export class UserProgressService {
      */
     static async getLevelPool(level: number): Promise<number> {
         const progress = await this.getProgress();
-        return progress.levelPools[level] ?? INITIAL_POOL_PER_LEVEL;
+        return progress.levelPools[level] ?? LEVEL_TOTAL_POINTS;
     }
 
     /**

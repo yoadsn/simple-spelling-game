@@ -2,17 +2,19 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { GameEngine } from '../../core/engine/GameEngine';
 import type { GameState, Word } from '../../core/types';
-import heWords from '../../assets/wordpacks/he.json';
+import heCsv from '../../assets/wordpacks/he.csv?raw';
 
-// Helper to transform JSON to Word[]
-const transformWordPack = (data: { level: number; words: string[] }[]): Word[] => {
-    return data.flatMap(level =>
-        level.words.map((text, index) => ({
-            id: `${level.level}-${index}-${text}`,
-            text,
-            difficulty: level.level
-        }))
-    );
+// Helper to parse CSV to Word[]
+const parseCsvToWordPack = (csv: string): Word[] => {
+    const lines = csv.trim().split('\n').slice(1); // Ignore header
+    return lines.map((line, index) => {
+        const [text, difficultyStr] = line.split(',');
+        return {
+            id: `word-${index}-${text}`,
+            text: text.trim(),
+            difficulty: Math.round(parseFloat(difficultyStr.trim()))
+        };
+    });
 };
 
 interface GameStore {
@@ -25,6 +27,9 @@ interface GameStore {
     submitWord: (input: string) => void;
     resetGame: () => void;
     loadTotalScore: () => Promise<void>;
+    abortGame: () => void;
+    goToAdmin: () => void;
+    goToMainMenu: () => void;
 }
 
 // Persisted state interface
@@ -35,8 +40,8 @@ interface PersistedGameState {
     status: GameState['status'];
 }
 
-// Initialize engine with transformed wordpack
-const wordPack = transformWordPack(heWords);
+// Initialize engine with parsed CSV wordpack
+const wordPack = parseCsvToWordPack(heCsv);
 const engine = new GameEngine(wordPack);
 
 export const useGameStore = create<GameStore>()(
@@ -76,6 +81,9 @@ export const useGameStore = create<GameStore>()(
                     const totalScore = await UserProgressService.getTotalScore();
                     set({ totalScore });
                 },
+                abortGame: () => engine.abortGame(),
+                goToAdmin: () => engine.setStatus('ADMIN'),
+                goToMainMenu: () => engine.setStatus('IDLE'),
             };
         },
         {

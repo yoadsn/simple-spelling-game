@@ -20,7 +20,7 @@ export interface ScoreEntry {
     playedAt: number;
 }
 
-export type GameStatus = 'IDLE' | 'LEVEL_INTRO' | 'ROUND_ACTIVE' | 'ROUND_FEEDBACK' | 'LEVEL_SUMMARY' | 'GAME_OVER';
+export type GameStatus = 'IDLE' | 'LEVEL_INTRO' | 'ROUND_ACTIVE' | 'ROUND_FEEDBACK' | 'LEVEL_SUMMARY' | 'GAME_OVER' | 'ADMIN';
 
 export interface GameState {
     status: GameStatus;
@@ -30,6 +30,7 @@ export interface GameState {
     roundState?: RoundState;
     roundHistory?: ('CORRECT' | 'INCORRECT')[];
     lastLevelResult?: 'PASSED' | 'FAILED';
+    levelPool?: number; // Current level's remaining points pool (for debugging)
 }
 
 // New domain types for game logic

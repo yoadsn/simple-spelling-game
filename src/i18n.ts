@@ -33,7 +33,8 @@ i18n
                     "savedProgress": "Saved Progress Found!",
                     "continue": "Continue",
                     "newGame": "New Game",
-                    "totalScore": "Total Score"
+                    "totalScore": "Total Score",
+                    "levelPoolRemaining": "Level Pool Remaining"
                 }
             },
             he: he

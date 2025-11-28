@@ -71,13 +71,13 @@ describe('GameEngine core flow', () => {
         engine = new GameEngine(tinyPack);
 
         await engine.startGame();
-        engine.startInput();
 
-        // Fail the only word (0% success < 60%)
-        engine.submitWord('wrong');
-
-        // Wait for feedback delay
-        vi.advanceTimersByTime(1000);
+        // Submit 5 wrong answers (ROUNDS_PER_LEVEL = 5)
+        for (let i = 0; i < 5; i++) {
+            engine.startInput();
+            engine.submitWord('wrong');
+            vi.advanceTimersByTime(1000);
+        }
 
         // Should be in LEVEL_SUMMARY
         expect(engine.getState().status).toBe('LEVEL_SUMMARY');
@@ -96,11 +96,13 @@ describe('GameEngine core flow', () => {
         engine = new GameEngine(tinyPack);
 
         await engine.startGame();
-        engine.startInput();
 
-        engine.submitWord('a');
-
-        vi.advanceTimersByTime(1000);
+        // Submit 5 correct answers (ROUNDS_PER_LEVEL = 5)
+        for (let i = 0; i < 5; i++) {
+            engine.startInput();
+            engine.submitWord('a');
+            vi.advanceTimersByTime(1000);
+        }
 
         expect(engine.getState().status).toBe('LEVEL_SUMMARY');
         expect(engine.getState().lastLevelResult).toBe('PASSED');

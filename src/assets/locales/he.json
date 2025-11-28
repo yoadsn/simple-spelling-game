@@ -24,6 +24,9 @@
         "savedProgress": "נמצא התקדמות שמורה!",
         "continue": "המשך",
         "newGame": "משחק חדש",
-        "totalScore": "ניקוד כולל"
+        "totalScore": "ניקוד כולל",
+        "levelPoolRemaining": "נקודות נותרות בשלב",
+        "abortGame": "סיים את המשחק",
+        "resetPlayerHistory": "נקה היסטוריית שחקן"
     }
 }

@@ -1,21 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '../store/useGameStore';
-import { WORDS_PER_LEVEL } from '../../core/engine/gameConfig';
+import { ROUNDS_PER_LEVEL } from '../../core/engine/gameConfig';
 
 export const GameScreen: React.FC = () => {
     const { t } = useTranslation();
-    const { gameState, startInput, submitWord, nextLevel } = useGameStore();
+    const { gameState, startInput, submitWord, nextLevel, abortGame } = useGameStore();
     const [input, setInput] = useState('');
 
     const { status, currentLevel, currentScore, lives, roundState, roundHistory = [] } = gameState;
-
-    // Reset input when round status changes to INPUT
-    useEffect(() => {
-        if (roundState?.status === 'INPUT') {
-            // setInput('');
-        }
-    }, [roundState?.status, roundState?.currentWord?.id]);
 
     // Handle keyboard input for slots
     useEffect(() => {
@@ -85,7 +78,7 @@ export const GameScreen: React.FC = () => {
                     {isSuccess ? t('levelComplete') : t('levelFailed')}
                 </h2>
                 <div className="text-3xl mb-4">{t('score')}: {currentScore}</div>
-                <div className="text-2xl mb-12 text-red-400">{t('lives')}: {lives}</div>
+                <div className="text-2xl mb-12 text-red-400">{t('lives')}: {Array.from({ length: lives }).map((_, i) => <span key={i}>❤️</span>)}</div>
                 {isSuccess ? (
                     <div className="text-xl mb-8 text-green-300">{t('levelSuccessMessage')}</div>
                 ) : (
@@ -122,19 +115,19 @@ export const GameScreen: React.FC = () => {
             {/* HUD */}
             <div className="flex flex-col bg-slate-800 shadow-md">
                 <div className="flex justify-between items-center p-4">
-                    <div className="text-xl font-bold text-red-400">{t('lives')}: {lives}</div>
+                    <div className="text-xl font-bold text-red-400">{t('lives')}: {Array.from({ length: lives }).map((_, i) => <span key={i}>❤️</span>)}</div>
                     <div className="text-2xl font-bold text-blue-400">{t('level')} {currentLevel}</div>
                     <div className="text-xl font-bold text-yellow-400">{t('score')}: {currentScore}</div>
                 </div>
                 {/* Level Pool Debug Info */}
                 <div className="px-4 pb-2 text-center">
                     <div className="text-sm text-slate-400">
-                        {t('levelPoolRemaining') || 'Level Pool Remaining'}: {gameState.roundState?.currentWord ? '...' : '0'}
+                        {t('levelPoolRemaining') || 'Level Pool Remaining'}: {gameState.levelPool?.toLocaleString() ?? '...'}
                     </div>
                 </div>
                 {/* Progress Dots */}
                 <div className="flex justify-center gap-2 pb-4 px-4" dir="ltr">
-                    {Array.from({ length: WORDS_PER_LEVEL }).map((_, i) => {
+                    {Array.from({ length: ROUNDS_PER_LEVEL }).map((_, i) => {
                         const result = roundHistory[i];
                         const isCurrent = i === roundHistory.length;
                         let colorClass = 'bg-slate-700 border-slate-600';
@@ -150,6 +143,15 @@ export const GameScreen: React.FC = () => {
                             />
                         );
                     })}
+                </div>
+                {/* Abort Game Button */}
+                <div className="flex justify-center pb-4">
+                    <button
+                        onClick={abortGame}
+                        className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-full text-lg transition-transform hover:scale-105 shadow-lg"
+                    >
+                        {t('abortGame')}
+                    </button>
                 </div>
             </div>
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useGameStore } from './ui/store/useGameStore';
 import { MainMenu } from './ui/screens/MainMenu';
 import { GameScreen } from './ui/screens/GameScreen';
+import { AdminScreen } from './ui/screens/AdminScreen';
 import { useEffect } from 'react';
 
 function App() {
@@ -18,6 +19,8 @@ function App() {
     <div className="min-h-screen bg-slate-900 text-white font-sans" dir={i18n.dir()}>
       {status === 'IDLE' ? (
         <MainMenu />
+      ) : status === 'ADMIN' ? (
+        <AdminScreen />
       ) : (
         <GameScreen />
       )}

@@ -4,7 +4,7 @@ import { useGameStore } from '../store/useGameStore';
 
 export const MainMenu: React.FC = () => {
     const { t, i18n } = useTranslation();
-    const { startGame, resetGame, gameState, totalScore, loadTotalScore } = useGameStore();
+    const { startGame, resetGame, gameState, totalScore, loadTotalScore, goToAdmin } = useGameStore();
 
     // Load total score on mount
     React.useEffect(() => {
@@ -49,12 +49,26 @@ export const MainMenu: React.FC = () => {
 
             {hasSavedProgress && (
                 <button
-                    onClick={resetGame}
+                    onClick={startGame}
                     className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-full text-lg mb-6 shadow-lg transition-transform hover:scale-105"
                 >
                     {t('newGame') || 'New Game'}
                 </button>
             )}
+
+            <button
+                onClick={resetGame}
+                className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-8 rounded-full text-lg mb-6 shadow-lg transition-transform hover:scale-105"
+            >
+                {t('resetPlayerHistory') || 'Reset Player History'}
+            </button>
+
+            <button
+                onClick={goToAdmin}
+                className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-full text-lg mb-6 shadow-lg transition-transform hover:scale-105"
+            >
+                Admin
+            </button>
 
             <button
                 onClick={toggleLanguage}

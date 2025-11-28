@@ -2,6 +2,7 @@ import type { GameState, PlaySession, LevelState, Word } from '../types';
 import { generateLevel } from '../level/LevelDirector';
 import { calculateScore } from '../scoring/ScoringEngine';
 import type { GameMode } from '../scoring/ScoringEngine';
+import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS } from './gameConfig';
 
 /**
  * Core Game Engine implementing the state machine and game flow.
@@ -21,7 +22,7 @@ export class GameEngine {
             status: 'IDLE',
             currentLevel: 1,
             currentScore: 0,
-            lives: 5,
+            lives: MAX_LIVES,
         };
     }
 
@@ -48,7 +49,7 @@ export class GameEngine {
     /** Start a new game session */
     public async startGame() {
         this.state.currentLevel = 1;
-        this.state.lives = 5;
+        this.state.lives = MAX_LIVES;
 
         // Load total score from database as the starting score
         try {
@@ -77,6 +78,8 @@ export class GameEngine {
             UserProgressService.getLevelPool(this.state.currentLevel).then(poolFromDb => {
                 if (this.playSession?.levelState) {
                     this.playSession.levelState.pointsPool = poolFromDb;
+                    this.state.levelPool = poolFromDb;
+                    this.notify();
                 }
             }).catch(error => {
                 console.warn('Failed to load level pool from database:', error);
@@ -93,6 +96,7 @@ export class GameEngine {
             levelState,
         };
         this.state.roundHistory = [];
+        this.state.levelPool = levelState.pointsPool; // Set initial pool
         this.state.status = 'ROUND_ACTIVE';
         this.notify();
         this.startRound();
@@ -146,9 +150,16 @@ export class GameEngine {
             mode,
         });
 
+        // Update session score first
+        if (this.playSession) {
+            this.playSession.sessionScore += score.pointsEarned;
+        }
+        this.state.currentScore = this.playSession?.sessionScore ?? 0;
+
         // Update pools and session score
         if (this.playSession?.levelState) {
             this.playSession.levelState.pointsPool -= score.pointsEarned;
+            this.state.levelPool = this.playSession.levelState.pointsPool;
             // Track history
             this.playSession.levelState.roundHistory.push(correct ? 'CORRECT' : 'INCORRECT');
             this.state.roundHistory = [...this.playSession.levelState.roundHistory];
@@ -156,16 +167,15 @@ export class GameEngine {
             // Persist pool changes to database
             const currentLevel = this.state.currentLevel;
             const newPool = this.playSession.levelState.pointsPool;
-            const newTotalScore = this.playSession.sessionScore;
+            const newTotalScore = this.state.currentScore; // Use the updated currentScore
+
             import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
-                UserProgressService.updateLevelPool(currentLevel, newPool).catch(console.error);
-                UserProgressService.updateTotalScore(newTotalScore).catch(console.error);
+                UserProgressService.updateLevelPool(currentLevel, newPool)
+                    .catch(console.error);
+                UserProgressService.updateTotalScore(newTotalScore)
+                    .catch(console.error);
             });
         }
-        if (this.playSession) {
-            this.playSession.sessionScore += score.pointsEarned;
-        }
-        this.state.currentScore = this.playSession?.sessionScore ?? 0;
 
         // Feedback handling
         this.state.roundState.feedback = correct ? 'CORRECT' : 'INCORRECT';
@@ -201,7 +211,7 @@ export class GameEngine {
         const history = this.playSession.levelState.roundHistory;
         const correctCount = history.filter(h => h === 'CORRECT').length;
         const totalWords = history.length;
-        const passThreshold = 0.6; // 60%
+        const passThreshold = PASS_THRESHOLD; // From config
 
         const passed = (correctCount / totalWords) >= passThreshold;
 
@@ -209,7 +219,7 @@ export class GameEngine {
             // Level Passed
             this.state.currentScore = this.playSession.sessionScore;
 
-            if (this.state.currentLevel >= 10) {
+            if (this.state.currentLevel >= MAX_LEVELS) {
                 this.state.status = 'GAME_OVER';
                 this.notify();
                 return;
@@ -249,5 +259,22 @@ export class GameEngine {
     /** Start the next level (or retry current) */
     public nextLevel() {
         this.startLevel();
+    }
+
+    /** Abort the current game and return to main menu */
+    public abortGame() {
+        this.playSession = undefined;
+        this.state.status = 'IDLE';
+        this.state.roundState = undefined;
+        this.state.roundHistory = [];
+        this.state.lastLevelResult = undefined;
+        this.state.levelPool = undefined;
+        this.notify();
+    }
+
+    /** Set the game status */
+    public setStatus(status: GameState['status']) {
+        this.state.status = status;
+        this.notify();
     }
 }
