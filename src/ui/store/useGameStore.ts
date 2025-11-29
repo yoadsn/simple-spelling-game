@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { GameEngine } from '../../core/engine/GameEngine';
 import type { GameState, Word } from '../../core/types';
 import heCsv from '../../assets/wordpacks/he.csv?raw';
+import { audioOrchestrator } from '../../core/audio/AudioOrchestrator';
 
 // Helper to parse CSV to Word[]
 const parseCsvToWordPack = (csv: string): Word[] => {
@@ -31,6 +32,8 @@ interface GameStore {
     abortGame: () => void;
     goToAdmin: () => void;
     goToMainMenu: () => void;
+    initializeAudio: () => void;
+    playTypingClick: () => void;
 }
 
 // Persisted state interface
@@ -48,8 +51,9 @@ const engine = new GameEngine(wordPack);
 export const useGameStore = create<GameStore>()(
     persist(
         (set) => {
-            // Subscribe to engine changes
+            // Subscribe audio orchestrator to engine changes
             engine.subscribe((state) => {
+                audioOrchestrator.handleGameStateChange(state);
                 set({ gameState: { ...state } });
             });
 
@@ -86,6 +90,8 @@ export const useGameStore = create<GameStore>()(
                 abortGame: () => engine.abortGame(),
                 goToAdmin: () => engine.setStatus('ADMIN'),
                 goToMainMenu: () => engine.setStatus('IDLE'),
+                initializeAudio: () => audioOrchestrator.initialize(),
+                playTypingClick: () => audioOrchestrator.playTypingClick(),
             };
         },
         {

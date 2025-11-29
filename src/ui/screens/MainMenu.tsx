@@ -4,7 +4,7 @@ import { useGameStore } from '../store/useGameStore';
 
 export const MainMenu: React.FC = () => {
     const { t, i18n } = useTranslation();
-    const { startGame, resetGame, gameState, totalScore, loadTotalScore, goToAdmin } = useGameStore();
+    const { startGame, resetGame, gameState, totalScore, loadTotalScore, goToAdmin, initializeAudio } = useGameStore();
 
     // Load total score on mount
     React.useEffect(() => {
@@ -17,6 +17,12 @@ export const MainMenu: React.FC = () => {
     };
 
     const hasSavedProgress = gameState.status !== 'IDLE' && gameState.currentLevel > 1;
+
+    const handleStartGame = async () => {
+        // Initialize audio on game start to ensure it's ready for background music
+        initializeAudio();
+        await startGame();
+    };
 
     return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-slate-900 text-white">
@@ -41,7 +47,7 @@ export const MainMenu: React.FC = () => {
             )}
 
             <button
-                onClick={startGame}
+                onClick={handleStartGame}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-full text-2xl mb-6 shadow-xl transition-transform hover:scale-105"
             >
                 {hasSavedProgress ? t('continue') || 'Continue' : t('startGame')}
@@ -49,7 +55,7 @@ export const MainMenu: React.FC = () => {
 
             {hasSavedProgress && (
                 <button
-                    onClick={startGame}
+                    onClick={handleStartGame}
                     className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-full text-lg mb-6 shadow-lg transition-transform hover:scale-105"
                 >
                     {t('newGame') || 'New Game'}

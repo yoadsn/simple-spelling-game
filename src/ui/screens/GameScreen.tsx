@@ -6,7 +6,7 @@ import { VirtualInput } from '../components/VirtualInput';
 
 export const GameScreen: React.FC = () => {
     const { t } = useTranslation();
-    const { gameState, startInput, submitWord, handleInput, nextLevel, abortGame } = useGameStore();
+    const { gameState, startInput, submitWord, handleInput, nextLevel, abortGame, playTypingClick } = useGameStore();
     const [input, setInput] = useState('');
     const [countdownProgress, setCountdownProgress] = useState(100); // Countdown progress percentage (100 = full, 0 = empty)
 
@@ -14,9 +14,12 @@ export const GameScreen: React.FC = () => {
 
     const isHebrewWord = /[\u0590-\u05FF]/.test(roundState?.currentWord?.text || '');
 
+
+
     // Countdown timer for Hard Mode presentation
     useEffect(() => {
         if (roundState?.status !== 'PRESENTING' || !isHardMode) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setCountdownProgress(100);
             return;
         }
@@ -40,6 +43,9 @@ export const GameScreen: React.FC = () => {
     }, [roundState?.status, isHardMode]);
 
     const handleLetterClick = (letter: string) => {
+        // Play typing click sound
+        playTypingClick();
+
         if (roundState?.status === 'PRESENTING') {
             startInput();
             setInput(letter);
@@ -49,6 +55,8 @@ export const GameScreen: React.FC = () => {
             // Since startInput() is synchronous in store but might be async in state propagation...
             // Actually engine.startInput() updates state and notifies.
             // So if we call handleInput immediately after, it should work if we are in INPUT.
+            // But startInput() was just called.
+            // Let's assume it's fine.
             if (isHardMode) {
                 // We need to ensure the engine knows we are in INPUT.
                 // But startInput() was just called.
@@ -89,6 +97,9 @@ export const GameScreen: React.FC = () => {
             if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 if (isTargetHebrew && !isHebrewChar) return; // Ignore non-Hebrew input for Hebrew words
 
+                // Play typing click sound
+                playTypingClick();
+
                 // Append char if not full
                 const wordLength = roundState.currentWord?.text.length || 0;
                 setInput(prev => {
@@ -108,7 +119,7 @@ export const GameScreen: React.FC = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [roundState?.status, roundState?.currentWord, submitWord, handleInput, isHardMode]);
+    }, [roundState?.status, roundState?.currentWord, submitWord, handleInput, isHardMode, playTypingClick]);
 
     // Reset input when entering PRESENTING
     useEffect(() => {
@@ -128,6 +139,9 @@ export const GameScreen: React.FC = () => {
 
             if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 if (isTargetHebrew && isHebrewChar) {
+                    // Play typing click sound
+                    playTypingClick();
+
                     // Start input mode and capture this first character
                     startInput();
                     setInput(e.key);
@@ -140,7 +154,7 @@ export const GameScreen: React.FC = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [roundState?.status, roundState?.currentWord, startInput, handleInput, isHardMode]);
+    }, [roundState?.status, roundState?.currentWord, startInput, handleInput, isHardMode, playTypingClick]);
 
     if (status === 'LEVEL_SUMMARY') {
         const isSuccess = gameState.lastLevelResult === 'PASSED';
