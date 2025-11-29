@@ -1,19 +1,19 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { GameEngine } from './GameEngine';
-import type { Word } from '../types';
+import { ROUND_FEEDBACK_DELAY } from './gameConfig';
 
-const mockWordPack: Word[] = [
-    { id: '1', text: 'cat', difficulty: 1 },
-    { id: '2', text: 'dog', difficulty: 1 },
-    { id: '3', text: 'fish', difficulty: 1 },
+const mockWordPack = [
+    { id: '1', text: 'שלום', difficulty: 1 },
+    { id: '2', text: 'בוקר', difficulty: 1 },
+    { id: '3', text: 'לילה', difficulty: 1 },
 ];
 
 describe('GameEngine core flow', () => {
     let engine: GameEngine;
 
     beforeEach(() => {
-        vi.useFakeTimers();
         engine = new GameEngine(mockWordPack);
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
@@ -40,7 +40,7 @@ describe('GameEngine core flow', () => {
         expect(engine.getState().roundState?.status).toBe('FEEDBACK');
 
         // Advance time to trigger next round
-        vi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(ROUND_FEEDBACK_DELAY);
 
         // Score should have increased
         expect(engine.getState().currentScore).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ describe('GameEngine core flow', () => {
         expect(engine.getState().roundState?.status).toBe('FEEDBACK');
         expect(engine.getState().roundState?.feedback).toBe('INCORRECT');
 
-        vi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(ROUND_FEEDBACK_DELAY);
 
         // Lives should NOT change on single mistake
         expect(engine.getState().lives).toBe(initialLives);
@@ -76,7 +76,7 @@ describe('GameEngine core flow', () => {
         for (let i = 0; i < 5; i++) {
             engine.startInput();
             engine.submitWord('wrong');
-            vi.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(ROUND_FEEDBACK_DELAY);
         }
 
         // Should be in LEVEL_SUMMARY
@@ -87,7 +87,7 @@ describe('GameEngine core flow', () => {
         expect(engine.getState().lives).toBe(4);
 
         // Trigger next level (retry)
-        engine.nextLevel();
+        await engine.nextLevel();
         expect(engine.getState().status).toBe('ROUND_ACTIVE');
     });
 
@@ -101,7 +101,7 @@ describe('GameEngine core flow', () => {
         for (let i = 0; i < 5; i++) {
             engine.startInput();
             engine.submitWord('a');
-            vi.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(ROUND_FEEDBACK_DELAY);
         }
 
         expect(engine.getState().status).toBe('LEVEL_SUMMARY');

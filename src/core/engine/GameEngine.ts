@@ -53,8 +53,8 @@ export class GameEngine {
 
         // Load total score from database as the starting score
         try {
-            const { UserProgressService } = await import('../../adapters/storage/UserProgressService');
-            const totalScore = await UserProgressService.getTotalScore();
+            const { GameStateService } = await import('../../adapters/storage/GameStateService');
+            const totalScore = await GameStateService.getTotalScore();
             this.state.currentScore = totalScore;
         } catch (error) {
             console.warn('Failed to load total score:', error);
@@ -63,28 +63,25 @@ export class GameEngine {
 
         this.state.status = 'LEVEL_INTRO';
         this.notify();
-        this.startLevel();
+        await this.startLevel();
     }
 
     /** Start or restart a level */
-    private startLevel() {
+    private async startLevel() {
         const levelState: LevelState = generateLevel({
             levelIndex: this.state.currentLevel,
             wordPack: this.wordPack,
         });
 
-        // Load the actual remaining pool from database (async, non-blocking)
-        import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
-            UserProgressService.getLevelPool(this.state.currentLevel).then(poolFromDb => {
-                if (this.playSession?.levelState) {
-                    this.playSession.levelState.pointsPool = poolFromDb;
-                    this.state.levelPool = poolFromDb;
-                    this.notify();
-                }
-            }).catch(error => {
-                console.warn('Failed to load level pool from database:', error);
-            });
-        });
+        // Load the actual remaining pool from database
+        try {
+            const { GameStateService } = await import('../../adapters/storage/GameStateService');
+            const poolFromDb = await GameStateService.getLevelPool(this.state.currentLevel);
+            levelState.pointsPool = poolFromDb;
+        } catch (error) {
+            console.warn('Failed to load level pool from database:', error);
+            // Fallback to generated pool (full)
+        }
 
         // Initialize empty history
         levelState.roundHistory = [];
@@ -169,11 +166,9 @@ export class GameEngine {
             const newPool = this.playSession.levelState.pointsPool;
             const newTotalScore = this.state.currentScore; // Use the updated currentScore
 
-            import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
-                UserProgressService.updateLevelPool(currentLevel, newPool)
-                    .catch(console.error);
-                UserProgressService.updateTotalScore(newTotalScore)
-                    .catch(console.error);
+            import('../../adapters/storage/GameStateService').then(({ GameStateService }) => {
+                GameStateService.updateGameProgress(currentLevel, newPool, newTotalScore)
+                    .catch(() => { }); // Suppress error logging
             });
         }
 
@@ -257,8 +252,8 @@ export class GameEngine {
     }
 
     /** Start the next level (or retry current) */
-    public nextLevel() {
-        this.startLevel();
+    public async nextLevel() {
+        await this.startLevel();
     }
 
     /** Abort the current game and return to main menu */

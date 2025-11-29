@@ -53,8 +53,8 @@ export const useGameStore = create<GameStore>()(
             });
 
             // Load total score on initialization
-            import('../../adapters/storage/UserProgressService').then(({ UserProgressService }) => {
-                UserProgressService.getTotalScore().then(totalScore => {
+            import('../../adapters/storage/GameStateService').then(({ GameStateService }) => {
+                GameStateService.getTotalScore().then(totalScore => {
                     set({ totalScore });
                 }).catch(console.error);
             });
@@ -72,13 +72,13 @@ export const useGameStore = create<GameStore>()(
                 resetGame: async () => {
                     // Clear persisted state and database
                     localStorage.removeItem('spelling-game-storage');
-                    const { UserProgressService } = await import('../../adapters/storage/UserProgressService');
-                    await UserProgressService.resetProgress();
+                    const { GameStateService } = await import('../../adapters/storage/GameStateService');
+                    await GameStateService.resetProgress();
                     window.location.reload();
                 },
                 loadTotalScore: async () => {
-                    const { UserProgressService } = await import('../../adapters/storage/UserProgressService');
-                    const totalScore = await UserProgressService.getTotalScore();
+                    const { GameStateService } = await import('../../adapters/storage/GameStateService');
+                    const totalScore = await GameStateService.getTotalScore();
                     set({ totalScore });
                 },
                 abortGame: () => engine.abortGame(),
