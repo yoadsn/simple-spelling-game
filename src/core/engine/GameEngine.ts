@@ -2,7 +2,7 @@ import type { GameState, PlaySession, LevelState, Word } from '../types';
 import { generateLevel } from '../level/LevelDirector';
 import { calculateScore } from '../scoring/ScoringEngine';
 
-import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS, ROUND_FEEDBACK_DELAY, HARD_LEVEL_START, WORD_DISPLAY_SECONDS } from './gameConfig';
+import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS, ROUND_FEEDBACK_DELAY, WORD_DISPLAY_SECONDS, ROUNDS_PER_LEVEL } from './gameConfig';
 
 /**
  * Core Game Engine implementing the state machine and game flow.
@@ -48,11 +48,25 @@ export class GameEngine {
         return this.state;
     }
 
+    /**
+     * Determines if the current round should be in hard mode.
+     * Hard mode applies to the last n/2 rounds (rounded down) of each level.
+     * For example: with 5 rounds, hard mode applies to rounds 4-5 (last 2).
+     */
+    private isCurrentRoundHardMode(): boolean {
+        if (!this.playSession?.levelState) return false;
+        const currentRoundIndex = this.playSession.levelState.currentWordIndex;
+        const totalRounds = ROUNDS_PER_LEVEL;
+        const hardModeRoundCount = Math.floor(totalRounds / 2);
+        const hardModeStartRound = totalRounds - hardModeRoundCount;
+        return currentRoundIndex >= hardModeStartRound;
+    }
+
     /** Start a new game session */
     public async startGame() {
         this.state.currentLevel = 1;
         this.state.lives = MAX_LIVES;
-        this.state.isHardMode = this.state.currentLevel >= HARD_LEVEL_START;
+        this.state.isHardMode = false; // Will be set when rounds start
 
         // Load total score from database as the starting score
         try {
@@ -98,7 +112,7 @@ export class GameEngine {
         this.state.roundHistory = [];
         this.state.levelPool = levelState.pointsPool; // Set initial pool
         this.state.status = 'ROUND_ACTIVE';
-        this.state.isHardMode = this.state.currentLevel >= HARD_LEVEL_START;
+        // Hard mode will be determined per-round
         this.notify();
         this.startRound();
     }
@@ -112,6 +126,8 @@ export class GameEngine {
             this.finishLevel();
             return;
         }
+        // Update hard mode based on current round
+        this.state.isHardMode = this.isCurrentRoundHardMode();
         this.state.roundState = {
             status: 'PRESENTING', // Start with presentation
             currentWord,

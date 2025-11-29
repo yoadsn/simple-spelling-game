@@ -24,7 +24,7 @@ export const LEVEL_TOTAL_POINTS = 10_000;
  * Default from spec: 10
  * Current value: 5 (for easier debugging)
  */
-export const ROUNDS_PER_LEVEL = 5;
+export const ROUNDS_PER_LEVEL = 10;
 
 /**
  * Percentage of perfect scores required to advance to the next level.
@@ -45,14 +45,18 @@ export const MAX_LIVES = 5;
 export const WORD_DISPLAY_SECONDS = 5.0;
 
 /**
- * The level at which Hard Mode mechanics begin.
+ * Hard Mode mechanics apply to the last n/2 rounds (rounded down) of every level.
+ * For example:
+ * - 5 rounds → Hard mode on rounds 4-5 (last 2)
+ * - 4 rounds → Hard mode on rounds 3-4 (last 2)
+ * - 3 rounds → Hard mode on round 3 (last 1)
+ * 
  * Hard Mode includes:
  * - Timed word presentation
  * - No input hints
  * - Sudden death input validation
  * - Different scoring formula
  */
-export const HARD_LEVEL_START = 4; // Debug value, normally higher (e.g. 5)
 
 /**
  * Maximum number of entries in the local leaderboard history.
