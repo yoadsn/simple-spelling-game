@@ -20,7 +20,7 @@ export const MainMenu: React.FC = () => {
 
     const handleStartGame = async () => {
         // Initialize audio on game start to ensure it's ready for background music
-        initializeAudio();
+        await initializeAudio();
         await startGame();
     };
 

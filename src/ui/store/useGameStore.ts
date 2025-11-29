@@ -32,7 +32,7 @@ interface GameStore {
     abortGame: () => void;
     goToAdmin: () => void;
     goToMainMenu: () => void;
-    initializeAudio: () => void;
+    initializeAudio: () => Promise<void>;
     playTypingClick: () => void;
 }
 

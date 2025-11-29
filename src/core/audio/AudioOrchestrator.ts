@@ -15,10 +15,10 @@ export class AudioOrchestrator {
      * Initialize audio on first user interaction
      * Call this from a user interaction handler (click, keydown, etc.)
      */
-    initialize(): void {
+    async initialize(): Promise<void> {
         if (!this.isInitialized) {
             console.log('🎵 Initializing audio orchestrator...');
-            audioService.enable();
+            await audioService.enable();
             this.isInitialized = true;
             console.log('🎵 Audio orchestrator initialized successfully');
         } else {
