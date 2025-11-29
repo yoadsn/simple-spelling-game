@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '../store/useGameStore';
 import { ROUNDS_PER_LEVEL } from '../../core/engine/gameConfig';
+import { VirtualInput } from '../components/VirtualInput';
 
 export const GameScreen: React.FC = () => {
     const { t } = useTranslation();
@@ -9,6 +10,25 @@ export const GameScreen: React.FC = () => {
     const [input, setInput] = useState('');
 
     const { status, currentLevel, currentScore, lives, roundState, roundHistory = [] } = gameState;
+
+    const isHebrewWord = /[\u0590-\u05FF]/.test(roundState?.currentWord?.text || '');
+
+    const handleLetterClick = (letter: string) => {
+        if (roundState?.status === 'PRESENTING') {
+            startInput();
+            setInput(letter);
+        } else if (roundState?.status === 'INPUT') {
+            const wordLength = roundState.currentWord?.text.length || 0;
+            setInput(prev => {
+                const next = prev + letter;
+                if (next.length >= wordLength) {
+                    submitWord(next);
+                    return next;
+                }
+                return next;
+            });
+        }
+    };
 
     // Handle keyboard input for slots
     useEffect(() => {
@@ -46,11 +66,17 @@ export const GameScreen: React.FC = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [roundState?.status, roundState?.currentWord, submitWord]);
 
+    // Reset input when entering PRESENTING
+    useEffect(() => {
+        if (roundState?.status === 'PRESENTING') {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setInput('');
+        }
+    }, [roundState?.status]);
+
     // Handle "first round start" - typing in PRESENTING state starts input and captures the letter
     useEffect(() => {
         if (roundState?.status !== 'PRESENTING') return;
-
-        setInput('');
 
         const handleKeyDown = (e: KeyboardEvent) => {
             const isHebrewChar = /[\u0590-\u05FF]/.test(e.key);
@@ -101,7 +127,7 @@ export const GameScreen: React.FC = () => {
                 <h2 className="text-5xl font-bold mb-4 text-red-500">{t('gameOver')}</h2>
                 <div className="text-3xl mb-8">{t('finalScore')}: {currentScore}</div>
                 <button
-                    onClick={() => window.location.reload()}
+                    onClick={abortGame}
                     className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full text-xl"
                 >
                     {t('retry')}
@@ -224,6 +250,12 @@ export const GameScreen: React.FC = () => {
                             </div>
                         )}
                     </>
+                )}
+                {roundState && isHebrewWord && (
+                    <VirtualInput
+                        onLetterClick={handleLetterClick}
+                        disabled={roundState.status === 'FEEDBACK'}
+                    />
                 )}
             </div>
         </div>

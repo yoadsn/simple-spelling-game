@@ -54,3 +54,9 @@ export const LEADERBOARD_SIZE = 50;
  * @deprecated Use ROUNDS_PER_LEVEL instead
  */
 export const WORDS_PER_LEVEL = ROUNDS_PER_LEVEL;
+
+/**
+ * Delay (in milliseconds) after word presentation before advancing to the next word.
+ * Default from spec: 1 second
+ */
+export const ROUND_FEEDBACK_DELAY = 1500;

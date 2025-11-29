@@ -25,7 +25,7 @@ The game consists of a **Play** (a run), which contains **Levels**, which contai
 
 * **Progression:** Linear (Level 1 $\\rightarrow$ Level 10).  
 * **Lives:** The user starts a Play with **5 Lives** (MaxLives).  
-  * Lives are strictly drained on failure.  
+  * Lives are strictly drained on failure.    
   * **Game Over:** If Lives reach 0, the Play ends. The user must start a new Play from Level 1\.  
 * **Level Completion:** To unlock the next level, the user must achieve **60%** (PassThreshold) "Perfect Scores" in the current level.  
   * **Retry:** If the threshold is not met, the user must retry the level at the cost of **1 Life**.

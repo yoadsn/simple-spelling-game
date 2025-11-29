@@ -2,7 +2,7 @@ import type { GameState, PlaySession, LevelState, Word } from '../types';
 import { generateLevel } from '../level/LevelDirector';
 import { calculateScore } from '../scoring/ScoringEngine';
 import type { GameMode } from '../scoring/ScoringEngine';
-import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS } from './gameConfig';
+import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS, ROUND_FEEDBACK_DELAY } from './gameConfig';
 
 /**
  * Core Game Engine implementing the state machine and game flow.
@@ -186,7 +186,7 @@ export class GameEngine {
         // Advance after brief feedback
         setTimeout(() => {
             this.advanceRound();
-        }, 1000);
+        }, ROUND_FEEDBACK_DELAY);
     }
 
     /** Move to next word or finish level */
