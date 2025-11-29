@@ -42,7 +42,17 @@ export const MAX_LIVES = 5;
  * Timer duration (in seconds) for word display in Hard Mode.
  * Default from spec: 3.0 seconds
  */
-export const WORD_DISPLAY_SECONDS = 3.0;
+export const WORD_DISPLAY_SECONDS = 5.0;
+
+/**
+ * The level at which Hard Mode mechanics begin.
+ * Hard Mode includes:
+ * - Timed word presentation
+ * - No input hints
+ * - Sudden death input validation
+ * - Different scoring formula
+ */
+export const HARD_LEVEL_START = 4; // Debug value, normally higher (e.g. 5)
 
 /**
  * Maximum number of entries in the local leaderboard history.

@@ -1,8 +1,8 @@
 import type { GameState, PlaySession, LevelState, Word } from '../types';
 import { generateLevel } from '../level/LevelDirector';
 import { calculateScore } from '../scoring/ScoringEngine';
-import type { GameMode } from '../scoring/ScoringEngine';
-import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS, ROUND_FEEDBACK_DELAY } from './gameConfig';
+
+import { MAX_LIVES, PASS_THRESHOLD, MAX_LEVELS, ROUND_FEEDBACK_DELAY, HARD_LEVEL_START, WORD_DISPLAY_SECONDS } from './gameConfig';
 
 /**
  * Core Game Engine implementing the state machine and game flow.
@@ -15,6 +15,7 @@ export class GameEngine {
     private playSession?: PlaySession;
     // private roundState?: RoundState; // Removed, now part of state
     private wordPack: Word[] = [];
+    private presentationTimer?: ReturnType<typeof setTimeout>;
 
     constructor(wordPack: Word[] = []) {
         this.wordPack = wordPack;
@@ -23,6 +24,7 @@ export class GameEngine {
             currentLevel: 1,
             currentScore: 0,
             lives: MAX_LIVES,
+            isHardMode: false,
         };
     }
 
@@ -50,6 +52,7 @@ export class GameEngine {
     public async startGame() {
         this.state.currentLevel = 1;
         this.state.lives = MAX_LIVES;
+        this.state.isHardMode = this.state.currentLevel >= HARD_LEVEL_START;
 
         // Load total score from database as the starting score
         try {
@@ -95,6 +98,7 @@ export class GameEngine {
         this.state.roundHistory = [];
         this.state.levelPool = levelState.pointsPool; // Set initial pool
         this.state.status = 'ROUND_ACTIVE';
+        this.state.isHardMode = this.state.currentLevel >= HARD_LEVEL_START;
         this.notify();
         this.startRound();
     }
@@ -114,28 +118,80 @@ export class GameEngine {
         };
         this.state.status = 'ROUND_ACTIVE';
         this.notify();
+
+        // Handle Hard Mode Timer
+        if (this.state.isHardMode) {
+            if (this.presentationTimer) clearTimeout(this.presentationTimer);
+            this.presentationTimer = setTimeout(() => {
+                this.startInput();
+            }, WORD_DISPLAY_SECONDS * 1000);
+        }
     }
 
     /** Transition from PRESENTING to INPUT */
     public startInput() {
         if (!this.state.roundState || this.state.roundState.status !== 'PRESENTING') return;
+
+        // Clear timer if manually triggered
+        if (this.presentationTimer) {
+            clearTimeout(this.presentationTimer);
+            this.presentationTimer = undefined;
+        }
+
         this.state.roundState.status = 'INPUT';
         this.notify();
     }
 
-    /** Submit a word typed by the user */
-    public submitWord(input: string, mode: GameMode = 'EASY') {
+    /** Handle partial input for Sudden Death in Hard Mode */
+    public handleInput(input: string) {
+        if (!this.state.isHardMode) return; // Only for Hard Mode
         if (!this.state.roundState || this.state.roundState.status !== 'INPUT') return;
+
+        const targetWord = this.state.roundState.currentWord?.text.toLowerCase() ?? '';
+        const userInput = input.trim().toLowerCase();
+
+        // Check for mismatch
+        for (let i = 0; i < userInput.length; i++) {
+            if (userInput[i] !== targetWord[i]) {
+                // Mismatch detected - Sudden Death!
+                this.submitWord(userInput);
+                return;
+            }
+        }
+
+        // If full match, submit
+        if (userInput.length === targetWord.length) {
+            this.submitWord(userInput);
+        }
+    }
+
+    /** Submit a word typed by the user */
+    public submitWord(input: string) {
+        if (!this.state.roundState || this.state.roundState.status !== 'INPUT') return;
+
+        // Force mode based on state if not explicitly provided (though caller should know)
+        // Actually, let's trust the state over the argument if we want to enforce it
+        const actualMode = this.state.isHardMode ? 'HARD' : 'EASY';
 
         const targetWord = this.state.roundState.currentWord?.text.toLowerCase() ?? '';
         const userInput = input.trim().toLowerCase();
         const correct = userInput === targetWord;
 
-        // Count actual character mistakes
+        // Count actual character mistakes and correct letters for Hard Mode
         let mistakes = 0;
+        let lettersTypedCorrectly = 0;
+        let mismatchFound = false;
+
         for (let i = 0; i < targetWord.length; i++) {
             if (userInput[i] !== targetWord[i]) {
                 mistakes++;
+                if (!mismatchFound) {
+                    mismatchFound = true;
+                    // In Hard Mode, this is where we stop counting correct letters
+                    // lettersTypedCorrectly is already set to i (number of chars before this one)
+                }
+            } else if (!mismatchFound) {
+                lettersTypedCorrectly++;
             }
         }
 
@@ -144,7 +200,8 @@ export class GameEngine {
             remainingPool,
             wordLength: targetWord.length,
             mistakes,
-            mode,
+            lettersTypedCorrectly,
+            mode: actualMode,
         });
 
         // Update session score first

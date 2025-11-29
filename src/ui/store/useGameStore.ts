@@ -25,6 +25,7 @@ interface GameStore {
     startInput: () => void;
     nextLevel: () => void;
     submitWord: (input: string) => void;
+    handleInput: (input: string) => void;
     resetGame: () => void;
     loadTotalScore: () => Promise<void>;
     abortGame: () => void;
@@ -69,6 +70,7 @@ export const useGameStore = create<GameStore>()(
                 startInput: () => engine.startInput(),
                 nextLevel: () => engine.nextLevel(),
                 submitWord: (input: string) => engine.submitWord(input),
+                handleInput: (input: string) => engine.handleInput(input),
                 resetGame: async () => {
                     // Clear persisted state and database
                     localStorage.removeItem('spelling-game-storage');

@@ -31,6 +31,7 @@ export interface GameState {
     roundHistory?: ('CORRECT' | 'INCORRECT')[];
     lastLevelResult?: 'PASSED' | 'FAILED';
     levelPool?: number; // Current level's remaining points pool (for debugging)
+    isHardMode?: boolean; // Whether the current level is in Hard Mode
 }
 
 // New domain types for game logic

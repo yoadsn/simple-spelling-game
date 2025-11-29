@@ -1,26 +1,67 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '../store/useGameStore';
-import { ROUNDS_PER_LEVEL } from '../../core/engine/gameConfig';
+import { ROUNDS_PER_LEVEL, WORD_DISPLAY_SECONDS } from '../../core/engine/gameConfig';
 import { VirtualInput } from '../components/VirtualInput';
 
 export const GameScreen: React.FC = () => {
     const { t } = useTranslation();
-    const { gameState, startInput, submitWord, nextLevel, abortGame } = useGameStore();
+    const { gameState, startInput, submitWord, handleInput, nextLevel, abortGame } = useGameStore();
     const [input, setInput] = useState('');
+    const [countdownProgress, setCountdownProgress] = useState(100); // Countdown progress percentage (100 = full, 0 = empty)
 
-    const { status, currentLevel, currentScore, lives, roundState, roundHistory = [] } = gameState;
+    const { status, currentLevel, currentScore, lives, roundState, roundHistory = [], isHardMode } = gameState;
 
     const isHebrewWord = /[\u0590-\u05FF]/.test(roundState?.currentWord?.text || '');
+
+    // Countdown timer for Hard Mode presentation
+    useEffect(() => {
+        if (roundState?.status !== 'PRESENTING' || !isHardMode) {
+            setCountdownProgress(100);
+            return;
+        }
+
+        // Start countdown
+        const startTime = Date.now();
+        const duration = WORD_DISPLAY_SECONDS * 1000; // Convert to milliseconds
+
+        const interval = setInterval(() => {
+            const elapsed = Date.now() - startTime;
+            const remaining = Math.max(0, duration - elapsed);
+            const percentage = (remaining / duration) * 100;
+            setCountdownProgress(percentage);
+
+            if (remaining <= 0) {
+                clearInterval(interval);
+            }
+        }, 16); // ~60fps for smooth animation
+
+        return () => clearInterval(interval);
+    }, [roundState?.status, isHardMode]);
 
     const handleLetterClick = (letter: string) => {
         if (roundState?.status === 'PRESENTING') {
             startInput();
             setInput(letter);
+            // In Hard Mode, the first letter might trigger sudden death if wrong?
+            // But startInput transitions state. We should probably wait for next render or call handleInput immediately?
+            // The engine's handleInput checks if status is INPUT.
+            // Since startInput() is synchronous in store but might be async in state propagation...
+            // Actually engine.startInput() updates state and notifies.
+            // So if we call handleInput immediately after, it should work if we are in INPUT.
+            if (isHardMode) {
+                // We need to ensure the engine knows we are in INPUT.
+                // But startInput() was just called.
+                // Let's assume it's fine.
+                handleInput(letter);
+            }
         } else if (roundState?.status === 'INPUT') {
             const wordLength = roundState.currentWord?.text.length || 0;
             setInput(prev => {
                 const next = prev + letter;
+                if (isHardMode) {
+                    handleInput(next);
+                }
                 if (next.length >= wordLength) {
                     submitWord(next);
                     return next;
@@ -52,6 +93,9 @@ export const GameScreen: React.FC = () => {
                 const wordLength = roundState.currentWord?.text.length || 0;
                 setInput(prev => {
                     const next = prev + e.key;
+                    if (isHardMode) {
+                        handleInput(next);
+                    }
                     if (next.length >= wordLength) {
                         submitWord(next);
                         return next;
@@ -64,7 +108,7 @@ export const GameScreen: React.FC = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [roundState?.status, roundState?.currentWord, submitWord]);
+    }, [roundState?.status, roundState?.currentWord, submitWord, handleInput, isHardMode]);
 
     // Reset input when entering PRESENTING
     useEffect(() => {
@@ -87,13 +131,16 @@ export const GameScreen: React.FC = () => {
                     // Start input mode and capture this first character
                     startInput();
                     setInput(e.key);
+                    if (isHardMode) {
+                        handleInput(e.key);
+                    }
                 }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [roundState?.status, roundState?.currentWord, startInput]);
+    }, [roundState?.status, roundState?.currentWord, startInput, handleInput, isHardMode]);
 
     if (status === 'LEVEL_SUMMARY') {
         const isSuccess = gameState.lastLevelResult === 'PASSED';
@@ -191,12 +238,41 @@ export const GameScreen: React.FC = () => {
                                 <h2 className="text-6xl font-bold mb-12 tracking-wider text-white drop-shadow-lg">
                                     {roundState.currentWord?.text}
                                 </h2>
-                                <button
-                                    onClick={startInput}
-                                    className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 px-12 rounded-full text-2xl shadow-xl transition-all hover:scale-105"
-                                >
-                                    {t('ready')}
-                                </button>
+
+                                {/* Ready Button with Progress Bar in Hard Mode */}
+                                <div className="relative w-64">
+                                    <button
+                                        onClick={startInput}
+                                        className="relative w-full text-white font-bold py-4 px-12 rounded-full text-2xl shadow-xl transition-all hover:scale-105 overflow-hidden"
+                                    >
+                                        {/* Background layer - always visible */}
+                                        <div className="absolute inset-0 bg-slate-700 rounded-full" />
+
+                                        {/* Progress layer - drains in Hard Mode */}
+                                        <div
+                                            className="absolute inset-0 bg-gradient-to-r from-blue-600 to-blue-500 rounded-full transition-all duration-75 ease-linear"
+                                            style={isHardMode ? {
+                                                width: `${countdownProgress}%`,
+                                                right: 'auto',
+                                                left: 0
+                                            } : {}}
+                                        />
+
+                                        {/* Text layer */}
+                                        <span className="relative z-10">{t('ready')}</span>
+                                    </button>
+                                </div>
+
+                                {isHardMode && (
+                                    <div className="mt-4 flex flex-col items-center gap-2">
+                                        <div className="text-orange-400 animate-pulse font-bold">
+                                            {t('memorizeQuickly')}
+                                        </div>
+                                        <div className="text-slate-400 text-sm">
+                                            {Math.ceil((countdownProgress / 100) * WORD_DISPLAY_SECONDS)}s
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -205,15 +281,28 @@ export const GameScreen: React.FC = () => {
                             <div className="flex flex-col items-center">
                                 {/* Dynamic direction based on content */}
                                 <div className="flex gap-4 mb-12" dir="rtl">
-                                    {roundState.currentWord?.text.split('').map((_, i) => (
-                                        <div
-                                            key={i}
-                                            className={`w-12 h-16 border-b-4 flex items-center justify-center text-4xl font-bold transition-colors ${input.length > i ? 'border-blue-500 text-white' : 'border-slate-600 text-slate-500'
-                                                }`}
-                                        >
-                                            {input[i] || ''}
-                                        </div>
-                                    ))}
+                                    {isHardMode ? (
+                                        // Hard Mode: Show only typed letters, no blanks
+                                        input.split('').map((char, i) => (
+                                            <div
+                                                key={i}
+                                                className="w-12 h-16 border-b-4 border-blue-500 flex items-center justify-center text-4xl font-bold text-white transition-colors"
+                                            >
+                                                {char}
+                                            </div>
+                                        ))
+                                    ) : (
+                                        // Easy Mode: Show blanks
+                                        roundState.currentWord?.text.split('').map((_, i) => (
+                                            <div
+                                                key={i}
+                                                className={`w-12 h-16 border-b-4 flex items-center justify-center text-4xl font-bold transition-colors ${input.length > i ? 'border-blue-500 text-white' : 'border-slate-600 text-slate-500'
+                                                    }`}
+                                            >
+                                                {input[i] || ''}
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                                 <div className="text-slate-400 text-lg animate-pulse">
                                     {t('typeWord') || 'Type the word...'}

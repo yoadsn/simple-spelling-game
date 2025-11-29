@@ -27,6 +27,7 @@
         "totalScore": "ניקוד כולל",
         "levelPoolRemaining": "נקודות נותרות בשלב",
         "abortGame": "סיים את המשחק",
-        "resetPlayerHistory": "נקה היסטוריית שחקן"
+        "resetPlayerHistory": "נקה היסטוריית שחקן",
+        "memorizeQuickly": "שנן במהירות!"
     }
 }
